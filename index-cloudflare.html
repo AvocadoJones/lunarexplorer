@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Explore the Moon in photorealistic 8K detail using NASA LRO data. Interactive 3D lunar surface visualization.">
+    <meta name="keywords" content="Moon, NASA, 3D, lunar surface, space exploration, interactive">
+    
+    <!-- Open Graph / Social Media -->
+    <meta property="og:title" content="Lunar Explorer - High-Resolution Moon Visualization">
+    <meta property="og:description" content="Explore the Moon in photorealistic 8K detail with NASA data">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="./preview.jpg">
+    
+    <title>Lunar Explorer - NASA CGI Moon Kit</title>
+    
+    <!-- Preconnect to CDN -->
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com">
+    <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
+    
+    <!-- Preload critical textures (use relative paths for GitHub/Cloudflare) -->
+    <link rel="preload" href="./textures/1k/color.webp" as="image" type="image/webp">
+    <link rel="preload" href="./textures/1k/displacement.webp" as="image" type="image/webp">
+    
+    <!-- Manifest for PWA -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#000000">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Mono:wght@400;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --primary-bg: #000000;
+            --accent-blue: #4a9eff;
+            --accent-silver: #c0c0c0;
+            --text-primary: #ffffff;
+            --text-secondary: #b0b0b0;
+            --panel-bg: rgba(10, 10, 20, 0.85);
+        }
+        
+        body {
+            font-family: 'Space Mono', monospace;
+            background: radial-gradient(ellipse at center, #0a0a15 0%, #000000 100%);
+            color: var(--text-primary);
+            overflow: hidden;
+            height: 100vh;
+        }
+        
+        /* Starfield background */
+        #starfield {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+        
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        /* UI Overlay */
+        #ui-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        /* Header */
+        header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 2rem;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.8) 0%, transparent 100%);
+            pointer-events: none;
+        }
+        
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.5rem;
+            font-weight: 900;
+            letter-spacing: 0.2rem;
+            text-transform: uppercase;
+            background: linear-gradient(135deg, #ffffff 0%, var(--accent-blue) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+            animation: fadeInDown 1s ease-out;
+        }
+        
+        .subtitle {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            letter-spacing: 0.15rem;
+            animation: fadeInDown 1s ease-out 0.2s backwards;
+        }
+        
+        /* Control Panel */
+        .control-panel {
+            position: absolute;
+            bottom: 2rem;
+            left: 2rem;
+            background: var(--panel-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(74, 158, 255, 0.3);
+            border-radius: 12px;
+            padding: 1.5rem;
+            pointer-events: all;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            animation: fadeInUp 1s ease-out 0.5s backwards;
+        }
+        
+        .control-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--accent-blue);
+            margin-bottom: 1rem;
+            letter-spacing: 0.1rem;
+            text-transform: uppercase;
+        }
+        
+        .control-row {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        .control-row:last-child {
+            margin-bottom: 0;
+        }
+        
+        button {
+            font-family: 'Space Mono', monospace;
+            background: rgba(74, 158, 255, 0.1);
+            border: 1px solid var(--accent-blue);
+            color: var(--text-primary);
+            padding: 0.75rem 1.5rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.85rem;
+            letter-spacing: 0.05rem;
+            text-transform: uppercase;
+            pointer-events: all;
+        }
+        
+        button:hover {
+            background: rgba(74, 158, 255, 0.25);
+            box-shadow: 0 0 20px rgba(74, 158, 255, 0.4);
+            transform: translateY(-2px);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        button.active {
+            background: var(--accent-blue);
+            color: #000;
+        }
+        
+        /* Info Panel */
+        .info-panel {
+            position: absolute;
+            top: 2rem;
+            right: 2rem;
+            background: var(--panel-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(74, 158, 255, 0.3);
+            border-radius: 12px;
+            padding: 1.5rem;
+            min-width: 280px;
+            pointer-events: all;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            animation: fadeInDown 1s ease-out 0.7s backwards;
+        }
+        
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.75rem;
+            font-size: 0.85rem;
+        }
+        
+        .info-item:last-child {
+            margin-bottom: 0;
+        }
+        
+        .info-label {
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05rem;
+            font-size: 0.75rem;
+        }
+        
+        .info-value {
+            color: var(--accent-blue);
+            font-weight: 700;
+        }
+        
+        /* Loading Screen */
+        #loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            transition: opacity 0.5s ease-out;
+        }
+        
+        #loading.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 3px solid rgba(74, 158, 255, 0.2);
+            border-top-color: var(--accent-blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 1.5rem;
+        }
+        
+        .loading-text {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            color: var(--accent-blue);
+            letter-spacing: 0.15rem;
+            text-transform: uppercase;
+        }
+        
+        /* Resolution Indicator */
+        .resolution-indicator {
+            position: absolute;
+            bottom: 2rem;
+            right: 2rem;
+            background: var(--panel-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(74, 158, 255, 0.3);
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            pointer-events: none;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            animation: fadeInUp 1s ease-out 0.9s backwards;
+        }
+        
+        .resolution-indicator.loading {
+            border-color: rgba(255, 193, 7, 0.5);
+        }
+        
+        .res-label {
+            color: var(--text-secondary);
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .res-value {
+            color: var(--accent-blue);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+        
+        .res-status {
+            color: var(--text-secondary);
+            font-size: 0.75rem;
+            margin-top: 0.5rem;
+        }
+        
+        .res-status.loading {
+            color: #ffc107;
+        }
+        
+        .loading-progress {
+            width: 100%;
+            height: 3px;
+            background: rgba(74, 158, 255, 0.2);
+            border-radius: 2px;
+            margin-top: 0.5rem;
+            overflow: hidden;
+            display: none;
+        }
+        
+        .loading-progress.active {
+            display: block;
+        }
+        
+        .loading-progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-blue), #00d4ff);
+            width: 0%;
+            transition: width 0.3s ease;
+            border-radius: 2px;
+        }
+        
+        /* Animations */
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.8rem;
+            }
+            
+            .control-panel, .info-panel {
+                padding: 1rem;
+            }
+            
+            .info-panel {
+                top: auto;
+                bottom: 8rem;
+                right: 2rem;
+                min-width: 200px;
+            }
+            
+            .resolution-indicator {
+                bottom: 2rem;
+                right: 2rem;
+                left: 2rem;
+                text-align: center;
+            }
+            
+            .control-panel {
+                left: 2rem;
+                right: 2rem;
+                bottom: 2rem;
+            }
+            
+            .control-row {
+                flex-direction: column;
+                gap: 0.5rem;
+            }
+            
+            button {
+                padding: 0.6rem 1rem;
+                font-size: 0.75rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Starfield Canvas -->
+    <canvas id="starfield"></canvas>
+    
+    <!-- Loading Screen -->
+    <div id="loading">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">Loading Lunar Data...</div>
+    </div>
+    
+    <!-- Three.js Canvas Container -->
+    <div id="canvas-container"></div>
+    
+    <!-- UI Overlay -->
+    <div id="ui-overlay">
+        <header>
+            <h1>Lunar Explorer</h1>
+            <div class="subtitle">NASA CGI Moon Kit • Cloudflare-Optimized</div>
+        </header>
+        
+        <div class="control-panel">
+            <div class="control-title">Controls</div>
+            <div class="control-row">
+                <button id="zoomIn">🔍+ Zoom In</button>
+                <button id="zoomOut">🔍− Zoom Out</button>
+            </div>
+            <div class="control-row">
+                <button id="toggleRotation">Pause Rotation</button>
+                <button id="resetView">Reset View</button>
+            </div>
+            <div class="control-row">
+                <button id="toggleWireframe">Wireframe Mode</button>
+                <button id="screenshot">📸 Screenshot</button>
+            </div>
+        </div>
+        
+        <div class="info-panel">
+            <div class="control-title">Lunar Information</div>
+            <div class="info-item">
+                <span class="info-label">Diameter</span>
+                <span class="info-value">3,474.8 km</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Distance from Earth</span>
+                <span class="info-value">384,400 km</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Surface Area</span>
+                <span class="info-value">37.9M km²</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Gravity</span>
+                <span class="info-value">1.62 m/s²</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Rotation Period</span>
+                <span class="info-value">27.3 days</span>
+            </div>
+            <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid rgba(74, 158, 255, 0.2);">
+                <div class="info-label" style="margin-bottom: 0.5rem;">Data Source</div>
+                <div style="font-size: 0.7rem; color: var(--text-secondary); line-height: 1.4;">
+                    NASA Lunar Reconnaissance Orbiter (LRO) • Public Domain
+                </div>
+            </div>
+            <div style="margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid rgba(74, 158, 255, 0.2);">
+                <div class="info-label" style="margin-bottom: 0.5rem;">Progressive Loading</div>
+                <div style="font-size: 0.7rem; color: var(--text-secondary); line-height: 1.4;">
+                    WebP optimized • CDN accelerated • 1K → 2K → 4K → 8K
+                </div>
+            </div>
+        </div>
+        
+        <div class="resolution-indicator">
+            <div class="res-label">Texture Quality</div>
+            <div class="res-value" id="resolutionLevel">1K - Fast Loading</div>
+            <div class="res-status" id="resolutionStatus">Ready</div>
+            <div class="loading-progress" id="loadingProgress">
+                <div class="loading-progress-bar" id="loadingProgressBar"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Three.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script>
+        // ==========================================
+        // WEBP SUPPORT DETECTION
+        // ==========================================
+        function supportsWebP() {
+            const elem = document.createElement('canvas');
+            if (elem.getContext && elem.getContext('2d')) {
+                return elem.toDataURL('image/webp').indexOf('data:image/webp') === 0;
+            }
+            return false;
+        }
+        
+        const textureFormat = supportsWebP() ? 'webp' : 'jpg';
+        console.log(`Using ${textureFormat.toUpperCase()} texture format`);
+        
+        // ==========================================
+        // LUNAR EXPLORER - CLOUDFLARE-OPTIMIZED
+        // ==========================================
+        // Optimized for GitHub + Cloudflare Pages deployment
+        // - WebP textures (75% smaller than JPG)
+        // - Relative paths for same-origin loading
+        // - Progressive enhancement with fallbacks
+        // - Service worker caching (see sw.js)
+        // ==========================================
+        
+        // ==========================================
+        // STARFIELD BACKGROUND
+        // ==========================================
+        const starfieldCanvas = document.getElementById('starfield');
+        const starfieldCtx = starfieldCanvas.getContext('2d');
+        
+        function initStarfield() {
+            starfieldCanvas.width = window.innerWidth;
+            starfieldCanvas.height = window.innerHeight;
+            
+            const stars = [];
+            const starCount = 200;
+            
+            for (let i = 0; i < starCount; i++) {
+                stars.push({
+                    x: Math.random() * starfieldCanvas.width,
+                    y: Math.random() * starfieldCanvas.height,
+                    radius: Math.random() * 1.5,
+                    opacity: Math.random(),
+                    twinkleSpeed: 0.5 + Math.random() * 2
+                });
+            }
+            
+            function animateStars() {
+                starfieldCtx.clearRect(0, 0, starfieldCanvas.width, starfieldCanvas.height);
+                
+                stars.forEach(star => {
+                    star.opacity += (Math.random() - 0.5) * 0.02 * star.twinkleSpeed;
+                    star.opacity = Math.max(0.1, Math.min(1, star.opacity));
+                    
+                    starfieldCtx.beginPath();
+                    starfieldCtx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+                    starfieldCtx.fillStyle = `rgba(255, 255, 255, ${star.opacity})`;
+                    starfieldCtx.fill();
+                });
+                
+                requestAnimationFrame(animateStars);
+            }
+            
+            animateStars();
+        }
+        
+        initStarfield();
+        
+        window.addEventListener('resize', () => {
+            starfieldCanvas.width = window.innerWidth;
+            starfieldCanvas.height = window.innerHeight;
+        });
+        
+        // ==========================================
+        // THREE.JS MOON SETUP WITH LOD
+        // ==========================================
+        let scene, camera, renderer, moon;
+        let isRotating = true;
+        let isDragging = false;
+        let currentLODLevel = 0;
+        let isLoadingTexture = false;
+        
+        // Texture configuration - using relative paths for Cloudflare/GitHub Pages
+        const LOD_LEVELS = [
+            {
+                name: '1K - Fast Loading',
+                distance: 10,
+                textureUrl: `./textures/1k/color.${textureFormat}`,
+                bumpUrl: `./textures/1k/displacement.${textureFormat}`,
+                bumpScale: 0.02,
+                segments: 128,
+                info: '~200KB WebP'
+            },
+            {
+                name: '2K - High Detail',
+                distance: 6,
+                textureUrl: `./textures/2k/color.${textureFormat}`,
+                textureUrlFallback: `./textures/1k/color.${textureFormat}`,
+                bumpUrl: `./textures/2k/displacement.${textureFormat}`,
+                bumpUrlFallback: `./textures/1k/displacement.${textureFormat}`,
+                bumpScale: 0.03,
+                segments: 256,
+                info: '~400KB WebP'
+            },
+            {
+                name: '4K - Ultra Detail',
+                distance: 4,
+                textureUrl: `./textures/4k/color.${textureFormat}`,
+                textureUrlFallback: `./textures/2k/color.${textureFormat}`,
+                bumpUrl: `./textures/4k/displacement.${textureFormat}`,
+                bumpUrlFallback: `./textures/2k/displacement.${textureFormat}`,
+                bumpScale: 0.04,
+                segments: 512,
+                info: '~3MB WebP'
+            },
+            {
+                name: '8K - Maximum Quality',
+                distance: 2.5,
+                textureUrl: `./textures/8k/color.${textureFormat}`,
+                textureUrlFallback: `./textures/4k/color.${textureFormat}`,
+                bumpUrl: `./textures/8k/displacement.${textureFormat}`,
+                bumpUrlFallback: `./textures/4k/displacement.${textureFormat}`,
+                bumpScale: 0.05,
+                segments: 512,
+                info: '~12MB WebP'
+            }
+        ];
+        
+        function updateResolutionIndicator(levelName, status = 'Ready') {
+            const levelEl = document.getElementById('resolutionLevel');
+            const statusEl = document.getElementById('resolutionStatus');
+            const indicatorEl = document.querySelector('.resolution-indicator');
+            
+            if (levelEl) levelEl.textContent = levelName;
+            if (statusEl) {
+                statusEl.textContent = status;
+                if (status.includes('Loading')) {
+                    statusEl.classList.add('loading');
+                    indicatorEl.classList.add('loading');
+                } else {
+                    statusEl.classList.remove('loading');
+                    indicatorEl.classList.remove('loading');
+                }
+            }
+        }
+        
+        function determineLODLevel(cameraDistance) {
+            for (let i = LOD_LEVELS.length - 1; i >= 0; i--) {
+                if (cameraDistance <= LOD_LEVELS[i].distance) {
+                    return i;
+                }
+            }
+            return 0;
+        }
+        
+        function loadLODLevel(level) {
+            if (level === currentLODLevel || isLoadingTexture) return;
+            
+            isLoadingTexture = true;
+            const lodData = LOD_LEVELS[level];
+            
+            updateResolutionIndicator(lodData.name, `Loading ${lodData.info}...`);
+            
+            const textureLoader = new THREE.TextureLoader();
+            const progressBar = document.getElementById('loadingProgressBar');
+            const progressContainer = document.getElementById('loadingProgress');
+            
+            if (progressContainer) progressContainer.classList.add('active');
+            
+            function tryLoadTexture(textureUrl, bumpUrl, isFallback = false) {
+                textureLoader.load(
+                    textureUrl,
+                    (newTexture) => {
+                        if (progressBar) progressBar.style.width = '50%';
+                        
+                        textureLoader.load(
+                            bumpUrl,
+                            (newBumpTexture) => {
+                                if (moon && moon.material) {
+                                    if (moon.material.map && moon.material.map !== newTexture) {
+                                        moon.material.map.dispose();
+                                    }
+                                    if (moon.material.bumpMap && moon.material.bumpMap !== newBumpTexture) {
+                                        moon.material.bumpMap.dispose();
+                                    }
+                                    
+                                    newTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+                                    newBumpTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+                                    
+                                    moon.material.map = newTexture;
+                                    moon.material.bumpMap = newBumpTexture;
+                                    moon.material.bumpScale = lodData.bumpScale;
+                                    moon.material.needsUpdate = true;
+                                    
+                                    if (lodData.segments && lodData.segments !== moon.geometry.parameters.widthSegments) {
+                                        const oldGeometry = moon.geometry;
+                                        moon.geometry = new THREE.SphereGeometry(2, lodData.segments, lodData.segments);
+                                        oldGeometry.dispose();
+                                    }
+                                    
+                                    currentLODLevel = level;
+                                    isLoadingTexture = false;
+                                    
+                                    const statusText = isFallback ? 'Ready (Fallback)' : 'Ready';
+                                    updateResolutionIndicator(lodData.name, statusText);
+                                    
+                                    if (progressBar) progressBar.style.width = '0%';
+                                    if (progressContainer) progressContainer.classList.remove('active');
+                                    
+                                    console.log(`✓ Loaded LOD Level ${level}: ${lodData.name} (${lodData.segments} segments)${isFallback ? ' [fallback]' : ''}`);
+                                }
+                            },
+                            (progressEvent) => {
+                                if (progressEvent.lengthComputable && progressBar) {
+                                    const percentComplete = 50 + (progressEvent.loaded / progressEvent.total) * 50;
+                                    progressBar.style.width = percentComplete + '%';
+                                }
+                            },
+                            (error) => {
+                                console.warn(`⚠ Bump texture failed for ${lodData.name}`);
+                                if (!isFallback && lodData.bumpUrlFallback) {
+                                    textureLoader.load(lodData.bumpUrlFallback, (fallbackBump) => {
+                                        applyTextures(newTexture, fallbackBump, lodData, level, true);
+                                    });
+                                } else {
+                                    applyTextures(newTexture, null, lodData, level, isFallback);
+                                }
+                            }
+                        );
+                    },
+                    (progressEvent) => {
+                        if (progressEvent.lengthComputable && progressBar) {
+                            const percentComplete = (progressEvent.loaded / progressEvent.total) * 50;
+                            progressBar.style.width = percentComplete + '%';
+                        }
+                    },
+                    (error) => {
+                        console.error(`✗ Failed to load texture: ${textureUrl}`);
+                        
+                        if (progressBar) progressBar.style.width = '0%';
+                        if (progressContainer) progressContainer.classList.remove('active');
+                        
+                        if (!isFallback && lodData.textureUrlFallback) {
+                            console.warn(`⚠ Trying fallback texture for ${lodData.name}`);
+                            tryLoadTexture(lodData.textureUrlFallback, lodData.bumpUrlFallback || lodData.bumpUrl, true);
+                        } else {
+                            isLoadingTexture = false;
+                            updateResolutionIndicator(LOD_LEVELS[currentLODLevel].name, 'Load Failed');
+                        }
+                    }
+                );
+            }
+            
+            function applyTextures(colorTexture, bumpTexture, lodData, level, isFallback) {
+                if (moon && moon.material) {
+                    if (moon.material.map && moon.material.map !== colorTexture) {
+                        moon.material.map.dispose();
+                    }
+                    
+                    colorTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+                    moon.material.map = colorTexture;
+                    
+                    if (bumpTexture) {
+                        if (moon.material.bumpMap && moon.material.bumpMap !== bumpTexture) {
+                            moon.material.bumpMap.dispose();
+                        }
+                        bumpTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+                        moon.material.bumpMap = bumpTexture;
+                        moon.material.bumpScale = lodData.bumpScale;
+                    }
+                    
+                    moon.material.needsUpdate = true;
+                    
+                    if (lodData.segments && lodData.segments !== moon.geometry.parameters.widthSegments) {
+                        const oldGeometry = moon.geometry;
+                        moon.geometry = new THREE.SphereGeometry(2, lodData.segments, lodData.segments);
+                        oldGeometry.dispose();
+                    }
+                    
+                    currentLODLevel = level;
+                    isLoadingTexture = false;
+                    
+                    const statusText = isFallback ? 'Ready (Fallback)' : bumpTexture ? 'Ready' : 'Ready (No Bump)';
+                    updateResolutionIndicator(lodData.name, statusText);
+                    
+                    if (progressBar) progressBar.style.width = '0%';
+                    if (progressContainer) progressContainer.classList.remove('active');
+                }
+            }
+            
+            tryLoadTexture(lodData.textureUrl, lodData.bumpUrl);
+        }
+        
+        function init() {
+            scene = new THREE.Scene();
+            
+            camera = new THREE.PerspectiveCamera(
+                45,
+                window.innerWidth / window.innerHeight,
+                0.1,
+                1000
+            );
+            camera.position.z = 5;
+            
+            renderer = new THREE.WebGLRenderer({ 
+                antialias: true, 
+                alpha: true 
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+            
+            const sunLight = new THREE.DirectionalLight(0xffffff, 1.5);
+            sunLight.position.set(5, 3, 5);
+            scene.add(sunLight);
+            
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.3);
+            scene.add(ambientLight);
+            
+            const textureLoader = new THREE.TextureLoader();
+            const initialLOD = LOD_LEVELS[0];
+            
+            const moonTexture = textureLoader.load(initialLOD.textureUrl, onTextureLoad);
+            const moonBump = textureLoader.load(initialLOD.bumpUrl);
+            
+            const initialSegments = LOD_LEVELS[0].segments;
+            const moonGeometry = new THREE.SphereGeometry(2, initialSegments, initialSegments);
+            const moonMaterial = new THREE.MeshStandardMaterial({
+                map: moonTexture,
+                bumpMap: moonBump,
+                bumpScale: initialLOD.bumpScale,
+                roughness: 1,
+                metalness: 0
+            });
+            
+            moon = new THREE.Mesh(moonGeometry, moonMaterial);
+            scene.add(moon);
+            
+            updateResolutionIndicator(initialLOD.name);
+            
+            setupControls();
+            animate();
+            
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+        
+        function setupControls() {
+            let targetRotationX = 0;
+            let targetRotationY = 0;
+            let previousMouseX = 0;
+            let previousMouseY = 0;
+            
+            renderer.domElement.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                previousMouseX = e.clientX;
+                previousMouseY = e.clientY;
+            });
+            
+            renderer.domElement.addEventListener('mousemove', (e) => {
+                if (isDragging) {
+                    const deltaX = e.clientX - previousMouseX;
+                    const deltaY = e.clientY - previousMouseY;
+                    
+                    targetRotationY += deltaX * 0.005;
+                    targetRotationX += deltaY * 0.005;
+                    
+                    previousMouseX = e.clientX;
+                    previousMouseY = e.clientY;
+                    
+                    isRotating = false;
+                    document.getElementById('toggleRotation').textContent = 'Resume Rotation';
+                }
+            });
+            
+            renderer.domElement.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+            
+            renderer.domElement.addEventListener('mouseleave', () => {
+                isDragging = false;
+            });
+            
+            renderer.domElement.addEventListener('touchstart', (e) => {
+                isDragging = true;
+                previousMouseX = e.touches[0].clientX;
+                previousMouseY = e.touches[0].clientY;
+            });
+            
+            renderer.domElement.addEventListener('touchmove', (e) => {
+                if (isDragging) {
+                    const deltaX = e.touches[0].clientX - previousMouseX;
+                    const deltaY = e.touches[0].clientY - previousMouseY;
+                    
+                    targetRotationY += deltaX * 0.005;
+                    targetRotationX += deltaY * 0.005;
+                    
+                    previousMouseX = e.touches[0].clientX;
+                    previousMouseY = e.touches[0].clientY;
+                    
+                    isRotating = false;
+                    document.getElementById('toggleRotation').textContent = 'Resume Rotation';
+                }
+            });
+            
+            renderer.domElement.addEventListener('touchend', () => {
+                isDragging = false;
+            });
+            
+            renderer.domElement.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                camera.position.z += e.deltaY * 0.005;
+                camera.position.z = Math.max(2.5, Math.min(10, camera.position.z));
+                
+                const newLevel = determineLODLevel(camera.position.z);
+                if (newLevel !== currentLODLevel) {
+                    loadLODLevel(newLevel);
+                }
+            });
+            
+            function animate() {
+                requestAnimationFrame(animate);
+                
+                if (isRotating) {
+                    moon.rotation.y += 0.001;
+                } else {
+                    moon.rotation.y += (targetRotationY - moon.rotation.y) * 0.1;
+                    moon.rotation.x += (targetRotationX - moon.rotation.x) * 0.1;
+                }
+                
+                renderer.render(scene, camera);
+            }
+        }
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (isRotating) {
+                moon.rotation.y += 0.001;
+            }
+            
+            renderer.render(scene, camera);
+        }
+        
+        function onTextureLoad() {
+            document.getElementById('loading').classList.add('hidden');
+        }
+        
+        // ==========================================
+        // CONTROL BUTTONS
+        // ==========================================
+        function animateZoom(delta) {
+            const targetZ = Math.max(2.5, Math.min(10, camera.position.z + delta));
+            const startZ = camera.position.z;
+            const duration = 300;
+            const startTime = Date.now();
+            
+            function updateZoom() {
+                const elapsed = Date.now() - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const easeProgress = 1 - Math.pow(1 - progress, 3);
+                
+                camera.position.z = startZ + (targetZ - startZ) * easeProgress;
+                
+                if (progress < 1) {
+                    requestAnimationFrame(updateZoom);
+                } else {
+                    const newLevel = determineLODLevel(camera.position.z);
+                    if (newLevel !== currentLODLevel) {
+                        loadLODLevel(newLevel);
+                    }
+                }
+            }
+            
+            updateZoom();
+        }
+        
+        document.getElementById('zoomIn').addEventListener('click', () => {
+            animateZoom(-0.5);
+        });
+        
+        document.getElementById('zoomOut').addEventListener('click', () => {
+            animateZoom(0.5);
+        });
+        
+        document.addEventListener('keydown', (e) => {
+            if (e.key === '+' || e.key === '=') {
+                e.preventDefault();
+                animateZoom(-0.5);
+            } else if (e.key === '-' || e.key === '_') {
+                e.preventDefault();
+                animateZoom(0.5);
+            }
+        });
+        
+        document.getElementById('toggleRotation').addEventListener('click', () => {
+            isRotating = !isRotating;
+            const btn = document.getElementById('toggleRotation');
+            btn.textContent = isRotating ? 'Pause Rotation' : 'Resume Rotation';
+        });
+        
+        document.getElementById('resetView').addEventListener('click', () => {
+            camera.position.set(0, 0, 5);
+            moon.rotation.set(0, 0, 0);
+            isRotating = true;
+            document.getElementById('toggleRotation').textContent = 'Pause Rotation';
+            
+            const newLevel = determineLODLevel(5);
+            if (newLevel !== currentLODLevel) {
+                loadLODLevel(newLevel);
+            }
+        });
+        
+        document.getElementById('toggleWireframe').addEventListener('click', function() {
+            if (moon && moon.material) {
+                moon.material.wireframe = !moon.material.wireframe;
+                this.classList.toggle('active');
+            }
+        });
+        
+        document.getElementById('screenshot').addEventListener('click', () => {
+            renderer.render(scene, camera);
+            const dataURL = renderer.domElement.toDataURL('image/png');
+            
+            const link = document.createElement('a');
+            link.download = `lunar-explorer-${Date.now()}.png`;
+            link.href = dataURL;
+            link.click();
+        });
+        
+        // Initialize
+        init();
+        
+        // ==========================================
+        // REGISTER SERVICE WORKER
+        // ==========================================
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(reg => console.log('✓ Service Worker registered'))
+                    .catch(err => console.log('✗ Service Worker registration failed:', err));
+            });
+        }
+    </script>
+</body>
+</html>
